@@ -55,6 +55,10 @@ def titles(n, event=EventType.QUIET_HOURS):
     return [t for e, t, _ in n.msgs if e == event]
 
 
+def last_body(n, event=EventType.QUIET_HOURS):
+    return [b for e, _, b in n.msgs if e == event][-1]
+
+
 def test_quiet_alert_reminders_then_gives_up(engine):
     eng, n, _ = engine
     open_ = snap(DoorState.OPEN, at(2026, 11, 22, 20))
@@ -82,11 +86,38 @@ def test_quiet_alert_clears_when_closed(engine):
     assert eng.quiet is None
 
 
-def test_door_opened_during_quiet_hours_alerts_immediately(engine):
+def test_door_opened_during_quiet_hours_waits_one_interval(engine):
     eng, n, _ = engine
+    opened = at(2026, 11, 23, 2, 30)
     eng.tick(at(2026, 11, 23, 2, 0), snap(DoorState.CLOSED), None)
-    eng.tick(at(2026, 11, 23, 2, 30), snap(DoorState.OPENING), None)
+    eng.tick(opened, snap(DoorState.OPENING, opened), None)
+    eng.tick(at(2026, 11, 23, 2, 44, 55), snap(DoorState.OPEN, opened), None)
+    assert titles(n) == []
+    eng.tick(at(2026, 11, 23, 2, 45), snap(DoorState.OPEN, opened), None)
     assert titles(n) == ["Garage door is open during quiet hours"]
+    assert "It was opened at 2:30 AM." in last_body(n)
+    eng.tick(at(2026, 11, 23, 3, 0), snap(DoorState.OPEN, opened), None)
+    assert titles(n)[-1].startswith("Reminder 1 of 2")
+    assert "at least 30 minutes" in last_body(n)
+
+
+def test_door_opened_and_closed_within_the_interval_sends_nothing(engine):
+    eng, n, _ = engine
+    opened = at(2026, 11, 23, 2, 30)
+    eng.tick(opened, snap(DoorState.OPENING, opened), None)
+    eng.tick(at(2026, 11, 23, 2, 40), snap(DoorState.OPEN, opened), None)
+    eng.tick(at(2026, 11, 23, 2, 41), snap(DoorState.CLOSED), None)
+    eng.tick(at(2026, 11, 23, 3, 0), snap(DoorState.CLOSED), None)
+    assert titles(n) == []
+    assert eng.quiet is None
+
+
+def test_door_open_at_window_start_alerts_at_once(engine):
+    eng, n, _ = engine
+    open_ = snap(DoorState.OPEN, at(2026, 11, 22, 20, 30))
+    eng.tick(at(2026, 11, 22, 21, 0), open_, None)
+    assert titles(n) == ["Garage door is open during quiet hours"]
+    assert "opened at" not in last_body(n)
 
 
 def test_stop_time_caps_reminders(engine):

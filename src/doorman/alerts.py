@@ -1,7 +1,10 @@
 """Alert evaluation, run every few seconds.
 
 * Quiet hours: when a quiet window is active and the door isn't closed, alert once, then
-  remind every N minutes until the door closes, the maximum count is reached, or the stop
+  remind every N minutes. A door that's open when the window starts alerts at once; a door
+  opened during the window alerts only if it's still open N minutes later (one reminder
+  interval), so coming home late and closing the door behind you sends nothing. Then remind
+  every N minutes until the door closes, the maximum count is reached, or the stop
   time passes (whichever comes first), then send a final "giving up" message. Never auto-closes.
 * Open too long (any time of day).
 * Health: door state Unknown, CPU overheating, under-voltage/throttling, missed backups.
@@ -89,21 +92,32 @@ class AlertEngine:
             self.quiet = None
             return
 
+        interval = timedelta(minutes=self.settings.get("quiet.reminder_interval_min"))
         if q is None or q.occurrence_start != occ[0]:
             stop = compute_stop_at(occ[0], occ[1], self.settings.get("quiet.stop_time"))
-            q = self.quiet = QuietState(occ[0], occ[1], stop, next_at=now)
+            # Opened during the window: wait one interval before the first alert.
+            since = snap.open_since
+            opened_in_window = since is not None and since > occ[0]
+            first_at = since + interval if since is not None and opened_in_window else now
+            q = self.quiet = QuietState(occ[0], occ[1], stop, next_at=first_at)
 
         if q.gave_up or q.next_at is None or now < q.next_at:
             return
 
-        interval = timedelta(minutes=self.settings.get("quiet.reminder_interval_min"))
         max_reminders = int(self.settings.get("quiet.max_reminders"))
         window_text = f"Quiet hours {fmt_time(occ[0].time())}–{fmt_time(occ[1].time())}"
+        # Count from when it opened if that was during the window, else from the window start.
+        open_from = max(q.occurrence_start, snap.open_since or q.occurrence_start)
         if q.sent == 0:
-            self._send_quiet("Garage door is open during quiet hours", f"{window_text}. Please close it.")
+            opened = ""
+            if open_from > q.occurrence_start:
+                opened = f" It was opened at {fmt_time(open_from.time())}."
+            self._send_quiet(
+                "Garage door is open during quiet hours", f"{window_text}.{opened} Please close it."
+            )
             q.sent = 1
         elif q.sent <= max_reminders and now < q.stop_at:
-            mins = int((now - q.occurrence_start).total_seconds() // 60) if now > q.occurrence_start else 0
+            mins = int((now - open_from).total_seconds() // 60) if now > open_from else 0
             self._send_quiet(
                 f"Reminder {q.sent} of {max_reminders}: garage door still open",
                 f"{window_text}. Open for at least {mins} minutes of quiet hours.",

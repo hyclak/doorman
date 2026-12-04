@@ -6,7 +6,13 @@ in the same PR as the change; it is renamed to the version when releasing (see t
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-04
+
 ### Changed
+- A door opened during quiet hours alerts only if it's still open one reminder interval later
+  (15 minutes by default), so opening it and closing it behind you sends nothing. A door that's
+  already open when quiet hours start still alerts right away. The alert says when it was opened,
+  and reminders count the minutes from then instead of from the start of quiet hours.
 - The README shows the door page on a desktop browser and a phone, in light and dark mode.
 
 ## [0.3.0] - 2026-11-24
@@ -69,7 +75,8 @@ in the same PR as the change; it is renamed to the version when releasing (see t
 
 First release.
 
-[Unreleased]: https://github.com/hyclak/doorman/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/hyclak/doorman/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/hyclak/doorman/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/hyclak/doorman/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/hyclak/doorman/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/hyclak/doorman/compare/v0.1.1...v0.2.0

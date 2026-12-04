@@ -36,7 +36,14 @@ SETTINGS: tuple[SettingDef, ...] = (
     ),
     SettingDef("door.cooldown_s", 3.0, "Cooldown between actions (s)", "", 0, 30),
     # Quiet hours
-    SettingDef("quiet.reminder_interval_min", 15, "Reminder every (minutes)", "", 1, 240),
+    SettingDef(
+        "quiet.reminder_interval_min",
+        15,
+        "Reminder every (minutes)",
+        "Also the wait before the first alert when the door is opened during quiet hours.",
+        1,
+        240,
+    ),
     SettingDef("quiet.max_reminders", 8, "Maximum reminders", "After the first alert.", 0, 100),
     SettingDef(
         "quiet.stop_time",
